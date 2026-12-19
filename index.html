@@ -1,0 +1,195 @@
+<!doctype html><html lang='ru'><head><meta charset='utf-8'><title>Поиск заказов</title><style>body{font-family:system-ui,sans-serif;max-width:900px;margin:20px auto;padding:0 14px;background:#111;color:#eee}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.card{background:#1b1b1b;border:1px solid #333;border-radius:10px;padding:14px;margin-bottom:12px}.st-me{border-color:#2e7d32}.st-brother{border-color:#1565c0}.st-skip{opacity:.45}.meta{font-size:12px;color:#aaa;margin-bottom:6px}.title{color:#7cc4ff;font-size:16px;font-weight:600;text-decoration:none}.btns{display:flex;gap:8px;margin-top:10px}button{background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:6px;padding:6px 12px;cursor:pointer}button:hover{background:#3a3a3a}</style>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e232d;
+    --border: #2a3140;
+    --text: #e8ecf3;
+    --muted: #98a2b3;
+    --accent: #4f8cff;
+    --accent-hover: #6ba0ff;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(1200px 600px at 10% -10%, #182235 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    line-height: 1.45;
+  }
+  body {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px 18px 64px;
+  }
+  h1, h2, h3 {
+    margin-top: 0;
+    letter-spacing: -0.02em;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
+  button, select, input[type="submit"] {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .08s;
+  }
+  button:hover, input[type="submit"]:hover {
+    border-color: var(--accent);
+    background: #242b38;
+  }
+  button:active { transform: translateY(1px); }
+  form[action="/scan"] button, form[action="/scan"] input[type="submit"] {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    border-color: transparent;
+    color: #fff;
+    font-weight: 600;
+  }
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 10px;
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    text-align: left;
+    padding: 4px 12px;
+  }
+  td {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 12px;
+    vertical-align: top;
+  }
+  td:first-child { border-left: 1px solid var(--border); border-radius: 12px 0 0 12px; }
+  td:last-child { border-right: 1px solid var(--border); border-radius: 0 12px 12px 0; }
+  article, .card, .lead, .item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .22);
+  }
+  #pz-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin: 16px 0 20px;
+  }
+  #pz-search {
+    flex: 1 1 240px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 14px;
+    outline: none;
+  }
+  #pz-search:focus { border-color: var(--accent); }
+  .pz-chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .pz-chip.active {
+    background: rgba(79, 140, 255, .18);
+    border-color: var(--accent);
+    color: var(--text);
+    font-weight: 600;
+  }
+  #pz-count {
+    color: var(--muted);
+    font-size: 13px;
+    margin-left: auto;
+  }
+  .pz-hidden { display: none !important; }
+</style>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const rows = Array.from(
+    document.querySelectorAll("tbody tr, article, .card, .lead, .item")
+  ).filter(el => el.querySelector('a[href^="http"]'));
+  if (!rows.length) return;
+
+  const bar = document.createElement("div");
+  bar.id = "pz-toolbar";
+
+  const input = document.createElement("input");
+  input.id = "pz-search";
+  input.type = "search";
+  input.placeholder = "Поиск по названию, описанию или площадке...";
+  bar.appendChild(input);
+
+  const sources = ["Все", "Kwork", "FL.ru", "TG"];
+  let activeSrc = "Все";
+
+  const countEl = document.createElement("span");
+  countEl.id = "pz-count";
+
+  function applyFilter() {
+    const q = input.value.trim().toLowerCase();
+    let shown = 0;
+    for (const el of rows) {
+      const txt = el.innerText.toLowerCase();
+      const matchSrc = activeSrc === "Все" || txt.includes(activeSrc.toLowerCase());
+      const matchQ = !q || txt.includes(q);
+      const ok = matchSrc && matchQ;
+      el.classList.toggle("pz-hidden", !ok);
+      if (ok) shown++;
+    }
+    countEl.textContent = `Показано: ${shown} из ${rows.length}`;
+  }
+
+  for (const s of sources) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pz-chip" + (s === "Все" ? " active" : "");
+    btn.textContent = s;
+    btn.addEventListener("click", () => {
+      activeSrc = s;
+      bar.querySelectorAll(".pz-chip").forEach(b => b.classList.toggle("active", b === btn));
+      applyFilter();
+    });
+    bar.appendChild(btn);
+  }
+
+  bar.appendChild(countEl);
+  input.addEventListener("input", applyFilter);
+
+  const first = rows[0].closest("table") || rows[0].parentElement;
+  first.parentNode.insertBefore(bar, first);
+  applyFilter();
+});
+</script>
+
+</head><body><div class='top'><h2>Поиск заказов (22)</h2><form method='post' action='/scan'><button type='submit'>Обновить сейчас</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3276781/view" target="_blank">Связаться с трёхста сообществами в личке</a><p>Далее выслать их ответы и переслать наши, примем почти всех, оплата 500 р. На всё уйдёт примерно 3 дня (1 день рассылка, два дня с момента рассылки пересылать ответы) Ждём вас</p><form method="post" action="/status/105" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3278564/view" target="_blank">Отправить смс 300 пользователям Вконтакте</a><p>Задания получат почти все кто откликнулся. Нужно будет написать в личку 300 пользователям вк Писать только с личной страницы, в заявке пришлите ссылку на ваш вк.</p><form method="post" action="/status/66" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279830/view" target="_blank">Написать тз для сайта подробное</a><p>нужно будет зарегаться на площадке, суть сайт по типу плеерок или фанпей нужно написать по нему подробное тз для первой сборке в клауде, с вам нужно оч подробное тз полностью с сайта примера</p><form method="post" action="/status/65" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279626/view" target="_blank">Доработать готовый герб</a><p>Есть готовый герб на прозрачном фоне, нужно доработать его немного. Нужен будет для переноса на разные цвета фона, потому необходимо сделать, чтобы не было никаких артефактов.</p><form method="post" action="/status/64" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/2712538/view" target="_blank">Рассылка сообщений на ватсап</a><p>Отослать 500 сообщений на ватсап Кол-во: 500 штук Текст: вышлю База номеров: всё вышлю В конце небольшой видео отчёт об отправке</p><form method="post" action="/status/63" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279647/view" target="_blank">Seo-специалист для тестирования проекта</a><p>Ищу практикующих SEO-специалистов и вебмастеров для тестирования нового сервиса https://hubmir.ru на реальных проектах. Что необходимо сделать: - Зарегистрироваться и добавить свои сайты. - Подключить используемые SEO-сервисы и системы аналитики. - Протестировать основные разделы и возможности платформы. - Проверить корректность отображения данных. - Подгото</p><form method="post" action="/status/62" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279119/view" target="_blank">Найти водителей</a><p>На эту работу нужно 5 исполнителей. Нужно найти водителей для регистрации в такси МЕТРО КРЫМА. Их очень много в группах в максе, т.г и других (даже групп более 20, не счита авито и пр) Регион - Крым Города и оплата: Симферополь - платим по 400 руб/водитель Советский, Балалава, Инкерман, Кировское, Армянск, Гвардейское - 1000 Щелкино, Ленино - 800 руб Керчь, </p><form method="post" action="/status/61" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279846/view" target="_blank">Видео-урок в школе. На участие в конкурсе</a><p>[:1f4d6] ТЗ: На 1 камеру отснят один полу-постановочный урок в школе. Всего материалов на 40 минут (22,5 ГБ). Из этого нужно смонтировать выжимку на 5 минут. Должно складываться положительное впечатление о методике преподавания и подачи материала (Это основной посыл конкурсного видео). Не нужны интро и аутро. Делаем акцент на ответы и рассуждения детей. Есть</p><form method="post" action="/status/60" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279847/view" target="_blank">Менеджер по маркетплейсам</a><p>Всем привет, наша компания торгует на маркетплейсах достаточно давно, в каталоге более 3000 скю. Категория товары для праздника. Требуется менеджер по работе с карточками - улучшение контента, прописывание ключей, описания, характеристики итд... НЕ нужно: работать с юнит-экономикой, поставками, фбс, отзывами итд... только карточки товаров.</p><form method="post" action="/status/59" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279859/view" target="_blank">Спарсить товары с сайтов и загрузить на сайт</a><p>Нужно на сайт антураж.рус загрузить товары в раздел кухни с сайтов производителей мебельных фасадов. webasyst https://docs.google.com/document/d/1KmoNlEpmMvfXM3reX_75LJbJt8VxAfwmJ9mY6utcAgM/edit?usp=sharing внимательно ознакомьтесь по ссылке с заданием Сразу предлагайте сроки и цену.</p><form method="post" action="/status/58" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279861/view" target="_blank">Продвижение таксопарка</a><p>Нужно разработать стратегию и продвигать таксопарк. То есть привлекать водителей к подключению таксопрака. Есть ли у кого то такой опыт?</p><form method="post" action="/status/57" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/3279862/view" target="_blank">Проверка соответствия системы требованиям ИБ</a><p>Необходимо выполнить проверку и настройку сервиса на соответствие требованиям ИБ для ЕПГУ (Госуслуги). Сформировать список необходимых доработок и техническое задание.</p><form method="post" action="/status/56" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · Kwork</div><a class="title" href="https://kwork.ru/projects/2501608/view" target="_blank">Менеджер поиска партнеров</a><p>Под бизнес связанный с визой, ищу тех кто может найти партнеров, турагенства и т.п. 1 активный контакт = 1 кворк.</p><form method="post" action="/status/55" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5530504/pervichnaya-nastroyka-seo-sayta-na-vordpress.html" target="_blank">Первичная настройка SEO сайта на вордпресс</a><p></p><form method="post" action="/status/9" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5532317/verstka-glavnoy-stranitsyi-wordpress-po-gotovomu-maketu-figma.html" target="_blank">Верстка главной страницы WordPress по готовому макету Figma</a><p></p><form method="post" action="/status/8" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5532526/ischu-tehnarya-po-ii-botam-no-code-v-partnrstvo-demo-bot-dlya-avtoservisa--zakazyi-iz-moskvyi.html" target="_blank">Ищу технаря по ИИ-ботам (no-code) в партнёрство: демо-бот для автосервиса + заказы из Москвы</a><p></p><form method="post" action="/status/7" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5532853/protestirovat-rukami-veb-prilojenie.html" target="_blank">Протестировать руками веб-приложение</a><p></p><form method="post" action="/status/6" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5532241/nujno-otrisovat-planyi-v-dwg.html" target="_blank">Нужно отрисовать планы в dwg</a><p></p><form method="post" action="/status/5" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5532845/dorabotka-chat-bota.html" target="_blank">Доработка чат бота</a><p></p><form method="post" action="/status/4" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5532236/3d-model-statuetki-po-foto.html" target="_blank">3D модель статуэтки по фото</a><p></p><form method="post" action="/status/3" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5532164/sdelat-proekt-po-organizatsiya-i-planirovanie-eksperimenta.html" target="_blank">сделать проект по &quot;Организация и планирование эксперимента&quot;</a><p></p><form method="post" action="/status/2" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div><div class="card st-new"><div class="meta"><b>Новый</b> · FL.ru — Сайты</div><a class="title" href="https://www.fl.ru/projects/5532185/sbor-adresov-elpochtyi-dlya-rassyilki.html" target="_blank">сбор адресов эл.почты для рассылки</a><p></p><form method="post" action="/status/1" class="btns"><button name="status" value="me">Взял я</button><button name="status" value="brother">Взял брат</button><button name="status" value="skip">Пропуск</button></form></div></body></html>
